@@ -534,7 +534,7 @@ function updateZombies(delta) {
       // Add damage cooldown to prevent rapid damage
       if (!zombie.lastDamageTime || Date.now() - zombie.lastDamageTime > 500) {
         player.health -= 3;
-        document.getElementById('health').textContent = Math.round(player.health);
+        document.getElementById('health').textContent = Math.max(0, Math.round(player.health));
         zombie.lastDamageTime = Date.now();
         
         // Play zombie attack sound (40% chance to play voice instead)
@@ -985,7 +985,7 @@ function updateVillains(delta) {
         
         // Deal melee damage
         player.health -= 15; // Heavy punch!
-        document.getElementById('health').textContent = Math.round(player.health);
+        document.getElementById('health').textContent = Math.max(0, Math.round(player.health));
         
         // Play punch sound effect (60% chance to play voice instead)
         const playVoice = Math.random() < 0.6;
@@ -1081,7 +1081,7 @@ function createFlyingBoss(x, z) {
   // Boss AI properties
   sprite.speed = 5;
   sprite.health = 150; // Boss-tier health
-  sprite.attackTimer = 0;
+  sprite.attackTimer = -2 - Math.random() * 2; // First shot 4-6s in, staggered between bosses
   sprite.attackCooldown = 2.0; // Shoot every 2 seconds
   sprite.isShooting = false;
   sprite.shootDuration = 0;
@@ -1094,8 +1094,7 @@ function createFlyingBoss(x, z) {
 
 // Spawn a few flying bosses - reduced for performance
 for (let i = 0; i < 3; i++) {
-  const x = (Math.random() - 0.5) * 60;
-  const z = (Math.random() - 0.5) * 60;
+  const { x, z } = findEnemySpawnPoint();
   const boss = createFlyingBoss(x, z);
   flyingBosses.push(boss);
   scene.add(boss);
@@ -1127,7 +1126,8 @@ function updateFlyingBosses(delta) {
     
     // Shoot at player
     boss.attackTimer += delta;
-    if (distToPlayer < 40 && boss.attackTimer >= boss.attackCooldown) {
+    if (boss.attackTimer >= boss.attackCooldown && distToPlayer < 40 &&
+        hasLineOfSight(boss.position, camera.position)) {
       // Shoot!
       boss.isShooting = true;
       boss.shootDuration = 0;
@@ -1228,7 +1228,7 @@ function updateFlyingBossProjectiles(delta) {
     // Check if hit player
     if (projectile.position.distanceTo(camera.position) < 1.5) {
       player.health -= 20; // Heavy damage
-      document.getElementById('health').textContent = Math.round(player.health);
+      document.getElementById('health').textContent = Math.max(0, Math.round(player.health));
       
       // Visual feedback
       const damageFlash = document.getElementById('damage-flash');
@@ -1302,8 +1302,7 @@ function createEvilCar(x, z) {
 
 // Spawn evil cars - reduced for performance
 for (let i = 0; i < 2; i++) {
-  const x = (Math.random() - 0.5) * 60;
-  const z = (Math.random() - 0.5) * 60;
+  const { x, z } = findEnemySpawnPoint();
   const car = createEvilCar(x, z);
   evilCars.push(car);
   scene.add(car);
@@ -1397,7 +1396,7 @@ function updateEvilCars(delta) {
         car.ramDamageTimer += delta;
         if (car.ramDamageTimer >= 1.0) {
           player.health -= 25; // Heavy ram damage!
-          document.getElementById('health').textContent = Math.round(player.health);
+          document.getElementById('health').textContent = Math.max(0, Math.round(player.health));
           
           // Visual feedback
           const damageFlash = document.getElementById('damage-flash');
@@ -1505,8 +1504,7 @@ function createCybertruck(x, z) {
 
 // Spawn 2 Cybertrucks
 for (let i = 0; i < 2; i++) {
-  const x = (Math.random() - 0.5) * 70;
-  const z = (Math.random() - 0.5) * 70;
+  const { x, z } = findEnemySpawnPoint();
   const truck = createCybertruck(x, z);
   cybertrucks.push(truck);
   scene.add(truck);
@@ -1611,7 +1609,7 @@ function updateCybertrucks(delta) {
         truck.ramDamageTimer += delta;
         if (truck.ramDamageTimer >= 0.8) {
           player.health -= 30; // Cybertruck hits harder!
-          document.getElementById('health').textContent = Math.round(player.health);
+          document.getElementById('health').textContent = Math.max(0, Math.round(player.health));
           
           const damageFlash = document.getElementById('damage-flash');
           if (damageFlash) {
@@ -1785,7 +1783,7 @@ function findEnemySpawnPoint() {
   for (let attempt = 0; attempt < 50; attempt++) {
     x = (Math.random() - 0.5) * 70; // Stay inside the ±35 play area
     z = (Math.random() - 0.5) * 70;
-    if (!checkWallCollision(x, z) && Math.hypot(x, z) > 10) {
+    if (!checkWallCollision(x, z) && Math.hypot(x, z) > 15) {
       break;
     }
   }
@@ -2027,7 +2025,7 @@ function updateFireballs(delta) {
     // Check if fireball hits player
     if (fireball.position.distanceTo(camera.position) < 1.5) {
       player.health -= 5; // 5 damage per fireball
-      document.getElementById('health').textContent = Math.round(player.health);
+      document.getElementById('health').textContent = Math.max(0, Math.round(player.health));
       
       // Visual feedback
       const damageFlash = document.getElementById('damage-flash');
@@ -2261,7 +2259,8 @@ function updatePlayer(delta) {
 function animate() {
   requestAnimationFrame(animate);
   
-  const delta = clock.getDelta();
+  // Cap the step so a stalled tab doesn't teleport enemies or fire stacked attacks
+  const delta = Math.min(clock.getDelta(), 0.1);
   const isPlaying = isMobile ? gameStarted : controls.isLocked;
   
   if (isPlaying) {
@@ -2322,5 +2321,10 @@ window.addEventListener('resize', () => {
 });
 
 animate();
+
+// Dev-server-only hook for automated playtesting (not in production builds)
+if (import.meta.env.DEV) {
+  window.__game = { player, camera, zombies, villains, evilCars, cybertrucks, flyingBosses, flyingBossProjectiles };
+}
 
 console.log('🎮 AWS Server Room loaded!', isMobile ? '(Mobile mode)' : '(Desktop mode)');
