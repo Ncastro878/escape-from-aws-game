@@ -1,6 +1,16 @@
 import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 
+// Load every texture as sRGB so sprites and walls keep the colors in their image files
+// (without this, three.js treats them as linear and everything looks washed out)
+class SRGBTextureLoader extends THREE.TextureLoader {
+  load(url, onLoad, onProgress, onError) {
+    const texture = super.load(url, onLoad, onProgress, onError);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return texture;
+  }
+}
+
 // Detect mobile
 const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth < 800;
 
@@ -115,7 +125,7 @@ controls.addEventListener('unlock', () => {
 });
 
 // Lighting - Doom-style darker atmosphere
-const ambientLight = new THREE.AmbientLight(0xffffff, 0.3);
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.45); // raised with the sRGB texture fix so walls stay readable
 scene.add(ambientLight);
 
 const directionalLight = new THREE.DirectionalLight(0xffffff, 0.4);
@@ -124,7 +134,7 @@ directionalLight.castShadow = true;
 scene.add(directionalLight);
 
 // Texture loader
-const textureLoader = new THREE.TextureLoader();
+const textureLoader = new SRGBTextureLoader();
 
 // ========== FLOOR ==========
 const floorTexture = textureLoader.load('/models/floor-panel.png', 
@@ -440,7 +450,7 @@ createBackdrop(-backdropDistance, 0, Math.PI / 2);
 
 // ========== ZOMBIES ==========
 const zombies = [];
-const zombieTextureLoader = new THREE.TextureLoader();
+const zombieTextureLoader = new SRGBTextureLoader();
 const zombieSpriteFrame1 = zombieTextureLoader.load('/zombie-1.png');
 const zombieSpriteFrame2 = zombieTextureLoader.load('/zombie-2.png');
 const zombieSpriteFrame3 = zombieTextureLoader.load('/zombie-3.png');
@@ -733,7 +743,7 @@ let dialogIndex = 0;
 let lastDialogAdvanceTime = 0;
 const dialogAdvanceCooldown = 500; // 500ms cooldown between advances
 
-const npcTextureLoader = new THREE.TextureLoader();
+const npcTextureLoader = new SRGBTextureLoader();
 const npcHoodieTexture = npcTextureLoader.load('/npc-hoodie-guy.png', (texture) => {
   texture.format = THREE.RGBAFormat;
   texture.needsUpdate = true;
@@ -1065,11 +1075,8 @@ const zuckShootTexture = textureLoader.load('/models/zuck-shoot.png', (texture) 
   texture.needsUpdate = true;
 });
 const gatesTexture = textureLoader.load('/models/gates-boss.png');
-gatesTexture.colorSpace = THREE.SRGBColorSpace;
 const bezosIdleTexture = textureLoader.load('/models/bezos-idle.png');
 const bezosShootTexture = textureLoader.load('/models/bezos-shoot.png');
-bezosIdleTexture.colorSpace = THREE.SRGBColorSpace;
-bezosShootTexture.colorSpace = THREE.SRGBColorSpace;
 
 // Each flying boss kind: look, toughness, and how it shoots
 const BOSS_KINDS = {
