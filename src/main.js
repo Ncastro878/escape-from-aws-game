@@ -1088,6 +1088,7 @@ const bezosShootTexture = textureLoader.load('/models/bezos-shoot.png');
 // Each flying boss kind: look, toughness, and how it shoots
 const BOSS_KINDS = {
   zuck: {
+    name: 'THE ZUCK',
     idle: [zuckIdle1Texture, zuckIdle2Texture], shoot: zuckShootTexture,
     move: [zuckHover1Texture, zuckHover2Texture], // jet-trail frames while flying
     scale: [4, 4], health: 150, speed: 5, cooldown: 2.0,
@@ -1095,6 +1096,7 @@ const BOSS_KINDS = {
   },
   // Blue-screen monitor boss: slow and tanky, fires a 3-bolt spread
   gates: {
+    name: 'BLUE SCREEN GATES',
     idle: [gatesTexture, gatesTexture], shoot: gatesTexture, shootTint: 0x88bbff,
     scale: [3.6, 4.0], health: 250, speed: 3, cooldown: 3.0,
     shots: 3, spread: 0.18, damage: 15, projectileSpeed: 16, color: 0x2e7bff,
@@ -1102,6 +1104,7 @@ const BOSS_KINDS = {
   },
   // Rocket-riding sniper: hangs back, backs off if you rush him, fires fast package shots
   bezos: {
+    name: 'PRIME BEZOS',
     idle: [bezosIdleTexture, bezosIdleTexture], shoot: bezosShootTexture,
     scale: [3.7, 3.85], health: 300, speed: 4, cooldown: 1.3, keepDistance: 12,
     shots: 1, spread: 0, damage: 12, projectileSpeed: 26, color: 0xa0703c, projectileShape: 'box',
@@ -1995,6 +1998,25 @@ function findBulletHit(bullet) {
   return null;
 }
 
+// Boss health bar: shows the boss you hit most recently, for a few seconds after each hit
+const bossBar = document.getElementById('boss-bar');
+const bossBarName = document.getElementById('boss-name');
+const bossBarFill = document.getElementById('boss-bar-fill');
+function updateBossBar() {
+  const now = performance.now();
+  let shown = null;
+  for (const boss of flyingBosses) {
+    if (boss.lastHitAt && now - boss.lastHitAt < 4000 && (!shown || boss.lastHitAt > shown.lastHitAt)) shown = boss;
+  }
+  if (!shown) {
+    bossBar.classList.remove('active');
+    return;
+  }
+  bossBarName.textContent = shown.kind.name;
+  bossBarFill.style.width = `${Math.max(0, shown.health / shown.kind.health) * 100}%`;
+  bossBar.classList.add('active');
+}
+
 function updateBullets(delta) {
   for (let i = bullets.length - 1; i >= 0; i--) {
     const bullet = bullets[i];
@@ -2016,6 +2038,7 @@ function updateBullets(delta) {
     if (hit) {
       const { enemy, target } = hit;
       enemy.health -= 10;
+      enemy.lastHitAt = performance.now();
       if (target.blood) createBloodSplatter(enemy.position.clone());
       enemy.material.color.setHex(target.flash);
       setTimeout(() => enemy.material.color.setHex(0xffffff), 100);
@@ -2299,6 +2322,7 @@ function animate() {
       updateCybertrucks(delta);
       updateHealthPacks(delta);
       updateBloodParticles(delta);
+      updateBossBar();
     }
     
     // Low health warning

@@ -157,6 +157,23 @@
     #restart-btn { left: 36.5%; top: 85.5%; width: 28.6%; height: 5.4%; }
     #quit-btn { left: 37.9%; top: 93.9%; width: 25.6%; height: 5.4%; }
 
+    #boss-bar {
+      display: none;
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(60vw, 520px);
+      z-index: 100;
+      font-family: monospace;
+      text-align: center;
+      color: #fff;
+      text-shadow: 2px 2px 0 #000;
+    }
+    #boss-bar.active { display: block; }
+    #boss-name { font-size: 16px; font-weight: bold; letter-spacing: 3px; margin-bottom: 4px; }
+    #boss-bar-track { height: 14px; border: 2px solid #fff; background: rgba(0, 0, 0, 0.6); }
+    #boss-bar-fill { height: 100%; width: 100%; background: linear-gradient(#ff5a3c, #b3001b); transition: width 0.15s; }
     #hud {
       position: fixed;
       top: 20px;
@@ -562,6 +579,10 @@
   <div id="heal-flash"></div>
   <div id="low-health-warning"></div>
   <img id="weapon-sprite" src="/gun-idle.png" alt="Weapon" style="display: none;">
+  <div id="boss-bar">
+    <div id="boss-name"></div>
+    <div id="boss-bar-track"><div id="boss-bar-fill"></div></div>
+  </div>
   <div id="hud">
     <div>Health: <span id="health">100</span></div>
     <div>Ammo: <span id="ammo">30</span></div>
