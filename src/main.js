@@ -1066,6 +1066,10 @@ const zuckShootTexture = textureLoader.load('/models/zuck-shoot.png', (texture) 
 });
 const gatesTexture = textureLoader.load('/models/gates-boss.png');
 gatesTexture.colorSpace = THREE.SRGBColorSpace;
+const bezosIdleTexture = textureLoader.load('/models/bezos-idle.png');
+const bezosShootTexture = textureLoader.load('/models/bezos-shoot.png');
+bezosIdleTexture.colorSpace = THREE.SRGBColorSpace;
+bezosShootTexture.colorSpace = THREE.SRGBColorSpace;
 
 // Each flying boss kind: look, toughness, and how it shoots
 const BOSS_KINDS = {
@@ -1077,14 +1081,24 @@ const BOSS_KINDS = {
   // Blue-screen monitor boss: slow and tanky, fires a 3-bolt spread
   gates: {
     idle: [gatesTexture, gatesTexture], shoot: gatesTexture, shootTint: 0x88bbff,
-    scale: [4.5, 5], health: 250, speed: 3, cooldown: 3.0,
+    scale: [3.6, 4.0], health: 250, speed: 3, cooldown: 3.0,
     shots: 3, spread: 0.18, damage: 15, projectileSpeed: 16, color: 0x2e7bff,
     shootSound: 'gates-laugh-sound',
   },
+  // Rocket-riding sniper: hangs back, backs off if you rush him, fires fast package shots
+  bezos: {
+    idle: [bezosIdleTexture, bezosIdleTexture], shoot: bezosShootTexture,
+    scale: [3.7, 3.85], health: 300, speed: 4, cooldown: 1.3, keepDistance: 12,
+    shots: 1, spread: 0, damage: 12, projectileSpeed: 26, color: 0xa0703c, projectileShape: 'box',
+  },
 };
-const bossProjectileGeometry = new THREE.SphereGeometry(0.3, 8, 8);
+const bossProjectileGeometries = {
+  sphere: new THREE.SphereGeometry(0.3, 8, 8),
+  box: new THREE.BoxGeometry(0.6, 0.6, 0.6), // cardboard package
+};
 for (const kind of Object.values(BOSS_KINDS)) {
   kind.projectileMaterial = new THREE.MeshBasicMaterial({ color: kind.color });
+  kind.projectileGeometry = bossProjectileGeometries[kind.projectileShape || 'sphere'];
 }
 
 // Create flying boss
@@ -1116,8 +1130,8 @@ function createFlyingBoss(x, z, kindName = 'zuck') {
   return sprite;
 }
 
-// Spawn the flying bosses: two Zucks and one Gates
-for (const kindName of ['zuck', 'zuck', 'gates']) {
+// Spawn the flying bosses: two Zucks, Gates and Bezos
+for (const kindName of ['zuck', 'zuck', 'gates', 'bezos']) {
   const { x, z } = findEnemySpawnPoint();
   const boss = createFlyingBoss(x, z, kindName);
   flyingBosses.push(boss);
@@ -1164,7 +1178,7 @@ function updateFlyingBosses(delta) {
       const { shots, spread } = boss.kind;
       for (let s = 0; s < shots; s++) {
         const angle = (s - (shots - 1) / 2) * spread;
-        const projectile = new THREE.Mesh(bossProjectileGeometry, boss.kind.projectileMaterial);
+        const projectile = new THREE.Mesh(boss.kind.projectileGeometry, boss.kind.projectileMaterial);
         projectile.position.copy(boss.position);
         projectile.velocity = aim.clone()
           .applyAxisAngle(new THREE.Vector3(0, 1, 0), angle)
@@ -1227,9 +1241,11 @@ function updateFlyingBosses(delta) {
     direction.y = 0;
     direction.normalize();
     
-    const minDistance = 4; // Fly much closer
-    if (distToPlayer > minDistance) {
-      const moveSpeed = boss.speed * delta;
+    // Close in to the kind's preferred range (snipers hang back and retreat if rushed)
+    const keepDistance = boss.kind.keepDistance || 4;
+    const approach = distToPlayer > keepDistance ? 1 : distToPlayer < keepDistance * 0.6 ? -1 : 0;
+    if (approach !== 0) {
+      const moveSpeed = boss.speed * delta * approach;
       const newX = boss.position.x + direction.x * moveSpeed;
       const newZ = boss.position.z + direction.z * moveSpeed;
       
@@ -1249,6 +1265,8 @@ function updateFlyingBossProjectiles(delta) {
   for (let i = flyingBossProjectiles.length - 1; i >= 0; i--) {
     const projectile = flyingBossProjectiles[i];
     projectile.position.add(projectile.velocity.clone().multiplyScalar(delta));
+    projectile.rotation.x += delta * 6; // tumble (visible on package shots)
+    projectile.rotation.y += delta * 4;
     projectile.lifetime -= delta;
     
     // Remove if expired or hit wall
