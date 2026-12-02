@@ -1048,7 +1048,7 @@ function updateVillains(delta) {
   }
 }
 
-// ========== FLYING BOSS (ZUCKERBERG) ==========
+// ========== FLYING BOSSES (ZUCKERBERG, GATES) ==========
 const flyingBosses = [];
 const flyingBossProjectiles = [];
 
@@ -1064,38 +1064,62 @@ const zuckShootTexture = textureLoader.load('/models/zuck-shoot.png', (texture) 
   texture.format = THREE.RGBAFormat;
   texture.needsUpdate = true;
 });
+const gatesTexture = textureLoader.load('/models/gates-boss.png');
+gatesTexture.colorSpace = THREE.SRGBColorSpace;
+
+// Each flying boss kind: look, toughness, and how it shoots
+const BOSS_KINDS = {
+  zuck: {
+    idle: [zuckIdle1Texture, zuckIdle2Texture], shoot: zuckShootTexture,
+    scale: [4, 4], health: 150, speed: 5, cooldown: 2.0,
+    shots: 1, spread: 0, damage: 20, projectileSpeed: 20, color: 0xff0000,
+  },
+  // Blue-screen monitor boss: slow and tanky, fires a 3-bolt spread
+  gates: {
+    idle: [gatesTexture, gatesTexture], shoot: gatesTexture, shootTint: 0x88bbff,
+    scale: [4.5, 5], health: 250, speed: 3, cooldown: 3.0,
+    shots: 3, spread: 0.18, damage: 15, projectileSpeed: 16, color: 0x2e7bff,
+    shootSound: 'gates-laugh-sound',
+  },
+};
+const bossProjectileGeometry = new THREE.SphereGeometry(0.3, 8, 8);
+for (const kind of Object.values(BOSS_KINDS)) {
+  kind.projectileMaterial = new THREE.MeshBasicMaterial({ color: kind.color });
+}
 
 // Create flying boss
-function createFlyingBoss(x, z) {
-  const spriteMaterial = new THREE.SpriteMaterial({ 
-    map: zuckIdle1Texture,
+function createFlyingBoss(x, z, kindName = 'zuck') {
+  const kind = BOSS_KINDS[kindName];
+  const spriteMaterial = new THREE.SpriteMaterial({
+    map: kind.idle[0],
     transparent: true,
     alphaTest: 0.1,
     depthWrite: false
   });
-  
+
   const sprite = new THREE.Sprite(spriteMaterial);
-  sprite.scale.set(4, 4, 1);  // Larger, intimidating
+  sprite.scale.set(kind.scale[0], kind.scale[1], 1);
   sprite.position.set(x, 1.8, z);  // Float in the air
-  
+
   // Boss AI properties
-  sprite.speed = 5;
-  sprite.health = 150; // Boss-tier health
-  sprite.attackTimer = -2 - Math.random() * 2; // First shot 4-6s in, staggered between bosses
-  sprite.attackCooldown = 2.0; // Shoot every 2 seconds
+  sprite.kind = kind;
+  sprite.speed = kind.speed;
+  sprite.health = kind.health;
+  sprite.attackTimer = -2 - Math.random() * 2; // First shot a few seconds in, staggered between bosses
+  sprite.attackCooldown = kind.cooldown;
   sprite.isShooting = false;
   sprite.shootDuration = 0;
   sprite.hoverTime = Math.random() * Math.PI * 2; // For bobbing animation
   sprite.animationFrame = 0;
   sprite.animationTime = Math.random() * Math.PI * 2;
-  
+
   return sprite;
 }
 
-// Spawn a few flying bosses - reduced for performance
-for (let i = 0; i < 3; i++) {
+// Spawn the flying bosses: two Zucks and one Gates
+for (const kindName of ['zuck', 'zuck', 'gates']) {
   const { x, z } = findEnemySpawnPoint();
-  const boss = createFlyingBoss(x, z);
+  const boss = createFlyingBoss(x, z, kindName);
   flyingBosses.push(boss);
   scene.add(boss);
 }
@@ -1131,30 +1155,35 @@ function updateFlyingBosses(delta) {
       // Shoot!
       boss.isShooting = true;
       boss.shootDuration = 0;
-      boss.material.map = zuckShootTexture;
+      boss.material.map = boss.kind.shoot;
+      if (boss.kind.shootTint) boss.material.color.setHex(boss.kind.shootTint);
       boss.material.needsUpdate = true;
-      
-      // Create projectile
-      const projectile = new THREE.Mesh(
-        new THREE.SphereGeometry(0.3, 8, 8),
-        new THREE.MeshBasicMaterial({ 
-          color: 0xff0000,
-          emissive: 0xff0000,
-          emissiveIntensity: 1
-        })
-      );
-      projectile.position.copy(boss.position);
-      
-      // Direction toward player
-      const direction = new THREE.Vector3();
-      direction.subVectors(camera.position, boss.position);
-      direction.normalize();
-      projectile.velocity = direction.multiplyScalar(20); // Fast projectile
-      projectile.lifetime = 5;
-      
-      flyingBossProjectiles.push(projectile);
-      scene.add(projectile);
-      
+
+      // Fire projectile(s) toward the player, fanned out when the boss has a spread
+      const aim = new THREE.Vector3().subVectors(camera.position, boss.position).normalize();
+      const { shots, spread } = boss.kind;
+      for (let s = 0; s < shots; s++) {
+        const angle = (s - (shots - 1) / 2) * spread;
+        const projectile = new THREE.Mesh(bossProjectileGeometry, boss.kind.projectileMaterial);
+        projectile.position.copy(boss.position);
+        projectile.velocity = aim.clone()
+          .applyAxisAngle(new THREE.Vector3(0, 1, 0), angle)
+          .multiplyScalar(boss.kind.projectileSpeed);
+        projectile.damage = boss.kind.damage;
+        projectile.lifetime = 5;
+        flyingBossProjectiles.push(projectile);
+        scene.add(projectile);
+      }
+
+      if (boss.kind.shootSound) {
+        const laugh = document.getElementById(boss.kind.shootSound);
+        if (laugh) {
+          laugh.currentTime = 0;
+          laugh.volume = 0.7;
+          laugh.play().catch(e => console.log('Boss laugh failed:', e));
+        }
+      }
+
       // Play sound
       const gunshotSound = document.getElementById('gunshot-sound');
       if (gunshotSound) {
@@ -1172,18 +1201,22 @@ function updateFlyingBosses(delta) {
       if (boss.shootDuration >= 0.3) {
         boss.isShooting = false;
         boss.shootDuration = 0;
+        // Drop the shooting frame right away instead of waiting for the next idle flip
+        boss.material.map = boss.kind.idle[boss.animationFrame];
+        boss.material.color.setHex(0xffffff);
+        boss.material.needsUpdate = true;
       }
     }
-    
+
     // Idle animation when not shooting
     if (!boss.isShooting) {
       boss.animationTime += delta * 1.5;
       const frameTime = 1.0;  // Slower alternation
       const currentFrame = Math.floor(boss.animationTime / frameTime) % 2;
-      
+
       if (currentFrame !== boss.animationFrame) {
         boss.animationFrame = currentFrame;
-        boss.material.map = currentFrame === 0 ? zuckIdle1Texture : zuckIdle2Texture;
+        boss.material.map = boss.kind.idle[currentFrame];
         boss.material.needsUpdate = true;
       }
     }
@@ -1227,7 +1260,7 @@ function updateFlyingBossProjectiles(delta) {
     
     // Check if hit player
     if (projectile.position.distanceTo(camera.position) < 1.5) {
-      player.health -= 20; // Heavy damage
+      player.health -= projectile.damage;
       document.getElementById('health').textContent = Math.max(0, Math.round(player.health));
       
       // Visual feedback
