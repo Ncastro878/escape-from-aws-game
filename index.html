@@ -157,6 +157,39 @@
     #restart-btn { left: 36.5%; top: 85.5%; width: 28.6%; height: 5.4%; }
     #quit-btn { left: 37.9%; top: 93.9%; width: 25.6%; height: 5.4%; }
 
+    #win-screen {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 500;
+      background: radial-gradient(circle, rgba(0, 60, 70, 0.85), rgba(0, 10, 15, 0.95));
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      font-family: monospace;
+      color: #fff;
+    }
+    #win-screen.active { display: flex; }
+    #win-screen h1 {
+      font-size: clamp(36px, 7vw, 72px);
+      color: #5ff;
+      letter-spacing: 4px;
+      text-shadow: 0 0 12px #0ff, 0 0 30px #0aa, 4px 4px 0 #000;
+      margin: 0 0 12px;
+    }
+    #win-screen p { font-size: 20px; color: #cfe; margin: 0 0 32px; text-shadow: 2px 2px 0 #000; }
+    #play-again-btn {
+      font: bold 24px monospace;
+      color: #5ff;
+      background: transparent;
+      border: 3px solid #5ff;
+      border-radius: 6px;
+      padding: 14px 44px;
+      cursor: pointer;
+      box-shadow: 0 0 14px rgba(0, 255, 255, 0.5);
+    }
+    #play-again-btn:hover { background: rgba(0, 255, 255, 0.15); }
     #boss-bar {
       display: none;
       position: fixed;
@@ -586,6 +619,7 @@
   <div id="hud">
     <div>Health: <span id="health">100</span></div>
     <div>Ammo: <span id="ammo">30</span></div>
+    <div>Enemies: <span id="enemies-left">-</span></div>
   </div>
   
   <!-- Game Over / Restart Screen -->
@@ -594,6 +628,13 @@
       <button id="restart-btn" class="go-hit" aria-label="Reboot simulation (restart)"></button>
       <button id="quit-btn" class="go-hit" aria-label="Quit to the title screen"></button>
     </div>
+  </div>
+
+  <!-- Win Screen -->
+  <div id="win-screen">
+    <h1>YOU ESCAPED AWS</h1>
+    <p id="win-stats"></p>
+    <button id="play-again-btn">PLAY AGAIN</button>
   </div>
 
   <!-- NPC Dialog System -->

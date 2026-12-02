@@ -46,8 +46,9 @@ let gameOver = false;
 let isFiring = false;
 
 // Restart the game after death — a full reload cleanly resets all state
-// Quit and restart both reload: the page opens on the title screen
+// Quit, restart and play-again all reload: the page opens on the title screen
 document.getElementById('quit-btn')?.addEventListener('click', () => window.location.reload());
+document.getElementById('play-again-btn')?.addEventListener('click', () => window.location.reload());
 document.addEventListener('keydown', (e) => {
   if (gameOver && (e.code === 'Enter' || e.code === 'KeyR')) window.location.reload();
 });
@@ -123,7 +124,7 @@ controls.addEventListener('lock', () => {
 });
 
 controls.addEventListener('unlock', () => {
-  if (player.health > 0) {
+  if (player.health > 0 && !gameOver) {
     blocker.style.display = 'flex';
     gameStarted = false;
   }
@@ -1989,6 +1990,34 @@ const bulletTargets = [
   { enemies: cybertrucks, radius: 2.5, flash: 0x00ffff },      // electric blue
 ];
 
+// Win condition: clear every enemy in the server room
+const enemyCountEl = document.getElementById('enemies-left');
+const totalEnemies = bulletTargets.reduce((n, t) => n + t.enemies.length, 0);
+let playTime = 0;
+let lastEnemiesLeft = -1;
+function enemiesLeft() {
+  return bulletTargets.reduce((n, t) => n + t.enemies.length, 0);
+}
+function updateWinCheck() {
+  const left = enemiesLeft();
+  if (left !== lastEnemiesLeft) {
+    enemyCountEl.textContent = `${left}/${totalEnemies}`;
+    lastEnemiesLeft = left;
+  }
+  if (left > 0 || gameOver) return;
+  gameOver = true;
+  gameStarted = false;
+  if (isMobile) mobileControls.classList.remove('active');
+  else controls.unlock();
+  const weaponSprite = document.getElementById('weapon-sprite');
+  if (weaponSprite) weaponSprite.style.display = 'none';
+  const mins = Math.floor(playTime / 60);
+  const secs = String(Math.floor(playTime % 60)).padStart(2, '0');
+  document.getElementById('win-stats').textContent =
+    `All ${totalEnemies} enemies down in ${mins}:${secs} with ${Math.max(0, Math.round(player.health))} health left.`;
+  document.getElementById('win-screen').classList.add('active');
+}
+
 function findBulletHit(bullet) {
   for (const target of bulletTargets) {
     for (const enemy of target.enemies) {
@@ -2323,6 +2352,8 @@ function animate() {
       updateHealthPacks(delta);
       updateBloodParticles(delta);
       updateBossBar();
+      playTime += delta;
+      updateWinCheck();
     }
     
     // Low health warning
