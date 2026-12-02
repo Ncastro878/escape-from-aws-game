@@ -1084,6 +1084,8 @@ const zuckHover1Texture = textureLoader.load('/models/zuck-hover1.png');
 const zuckHover2Texture = textureLoader.load('/models/zuck-hover2.png');
 const gatesTexture = textureLoader.load('/models/gates-boss.png');
 const bezosIdleTexture = textureLoader.load('/models/bezos-idle.png');
+const bezosIdle2Texture = textureLoader.load('/models/bezos-idle2.png');
+const bezosIdle3Texture = textureLoader.load('/models/bezos-idle3.png');
 const bezosShootTexture = textureLoader.load('/models/bezos-shoot.png');
 
 // Each flying boss kind: look, toughness, and how it shoots
@@ -1106,7 +1108,9 @@ const BOSS_KINDS = {
   // Rocket-riding sniper: hangs back, backs off if you rush him, fires fast package shots
   bezos: {
     name: 'PRIME BEZOS',
-    idle: [bezosIdleTexture, bezosIdleTexture], shoot: bezosShootTexture,
+    idle: [bezosIdleTexture, bezosIdle2Texture, bezosIdle3Texture], shoot: bezosShootTexture,
+    frameTime: 0.12, // fast cycle so the rocket flames flicker
+    sway: 0.1, strafe: true, // rocks on the rocket and slides sideways while holding range
     scale: [3.7, 3.85], health: 300, speed: 4, cooldown: 1.3, keepDistance: 12,
     shots: 1, spread: 0, damage: 12, projectileSpeed: 26, color: 0xa0703c, projectileShape: 'box',
   },
@@ -1193,6 +1197,7 @@ function updateFlyingBosses(delta) {
       // Shoot!
       boss.isShooting = true;
       boss.shootDuration = 0;
+      boss.recoil = 1;
       boss.material.map = boss.kind.shoot;
       if (boss.kind.shootTint) boss.material.color.setHex(boss.kind.shootTint);
       boss.material.needsUpdate = true;
@@ -1240,7 +1245,8 @@ function updateFlyingBosses(delta) {
         boss.isShooting = false;
         boss.shootDuration = 0;
         // Drop the shooting frame right away instead of waiting for the next idle flip
-        boss.material.map = bossFrames(boss)[boss.animationFrame];
+        const frames = bossFrames(boss);
+        boss.material.map = frames[boss.animationFrame % frames.length];
         boss.material.color.setHex(0xffffff);
         boss.material.needsUpdate = true;
       }
@@ -1249,10 +1255,10 @@ function updateFlyingBosses(delta) {
     // Idle animation when not shooting
     if (!boss.isShooting) {
       boss.animationTime += delta * 1.5;
-      const frameTime = 1.0;  // Slower alternation
-      const currentFrame = Math.floor(boss.animationTime / frameTime) % 2;
-
+      const frameTime = boss.kind.frameTime || 1.0;
       const frames = bossFrames(boss);
+      const currentFrame = Math.floor(boss.animationTime / frameTime) % frames.length;
+
       if (currentFrame !== boss.animationFrame || boss.material.map !== frames[currentFrame]) {
         boss.animationFrame = currentFrame;
         boss.material.map = frames[currentFrame];
@@ -1274,13 +1280,41 @@ function updateFlyingBosses(delta) {
       const moveSpeed = boss.speed * delta * approach;
       const newX = boss.position.x + direction.x * moveSpeed;
       const newZ = boss.position.z + direction.z * moveSpeed;
-      
+
       if (!checkWallCollision(newX, newZ)) {
         boss.position.x = newX;
         boss.position.z = newZ;
       }
     }
-    
+
+    // Strafers slide side to side while holding range, flipping direction every few seconds
+    let strafing = 0;
+    if (boss.kind.strafe && approach === 0) {
+      boss.strafeTimer = (boss.strafeTimer ?? 0) - delta;
+      if (boss.strafeTimer <= 0) {
+        boss.strafeSign = Math.random() < 0.5 ? -1 : 1;
+        boss.strafeTimer = 1.2 + Math.random() * 1.8;
+      }
+      const step = boss.speed * 0.8 * delta * boss.strafeSign;
+      const newX = boss.position.x - direction.z * step; // perpendicular to the player
+      const newZ = boss.position.z + direction.x * step;
+      if (!checkWallCollision(newX, newZ)) {
+        boss.position.x = newX;
+        boss.position.z = newZ;
+        strafing = boss.strafeSign;
+      } else {
+        boss.strafeTimer = 0; // blocked: pick a new side next frame
+      }
+    }
+
+    // Body motion: gentle rocking, banking into strafes, and a kick on each shot
+    boss.recoil = Math.max(0, (boss.recoil || 0) - delta * 5);
+    boss.bank = THREE.MathUtils.lerp(boss.bank || 0, strafing * 0.18, Math.min(1, delta * 6));
+    const sway = boss.kind.sway ?? 0.04;
+    boss.material.rotation = Math.sin(boss.hoverTime * 0.9) * sway + boss.bank - boss.recoil * 0.12;
+    const kick = 1 + boss.recoil * 0.08;
+    boss.scale.set(boss.kind.scale[0] * kick, boss.kind.scale[1] * kick, 1);
+
     // Always face camera
     boss.lookAt(camera.position.x, boss.position.y, camera.position.z);
   }
