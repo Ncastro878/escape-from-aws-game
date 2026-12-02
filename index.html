@@ -133,39 +133,30 @@
     #game-over-screen.active {
       display: flex;
     }
-    #game-over-screen h1 {
-      color: #ff2222;
-      font-size: 72px;
-      margin-bottom: 10px;
-      text-shadow: 4px 4px 0 #000;
-      letter-spacing: 4px;
+    /* Game-over art fills the screen; its baked-in buttons are clickable hit areas */
+    #game-over-art {
+      position: relative;
+      width: min(92vw, 92vh * 1024 / 996);
+      aspect-ratio: 1024 / 996;
+      background: url('/game-over-screen.jpg') center / cover no-repeat;
+      box-shadow: 0 0 40px rgba(255, 40, 40, 0.5);
     }
-    #game-over-screen p {
-      color: #ddd;
-      font-size: 20px;
-      margin-bottom: 40px;
-      text-shadow: 2px 2px 0 #000;
-    }
-    #restart-btn {
-      font-size: 28px;
-      font-weight: bold;
-      font-family: Arial, sans-serif;
-      color: #fff;
-      background: #aa0000;
-      border: 4px solid #fff;
-      border-radius: 10px;
-      padding: 18px 60px;
+    .go-hit {
+      position: absolute;
+      background: transparent;
+      border: none;
+      border-radius: 3px;
       cursor: pointer;
-      text-shadow: 2px 2px 0 #000;
+      padding: 0;
     }
-    #restart-btn:hover {
-      background: #dd0000;
-      transform: scale(1.05);
+    .go-hit:hover, .go-hit:focus-visible {
+      box-shadow: 0 0 18px 4px rgba(255, 80, 200, 0.8);
+      outline: none;
     }
-    @media (max-width: 600px) {
-      #game-over-screen h1 { font-size: 48px; }
-      #restart-btn { font-size: 22px; padding: 14px 40px; }
-    }
+    /* positions match the button boxes in game-over-screen.jpg (1024x996) */
+    #restart-btn { left: 36.5%; top: 85.5%; width: 28.6%; height: 5.4%; }
+    #quit-btn { left: 37.9%; top: 93.9%; width: 25.6%; height: 5.4%; }
+
     #hud {
       position: fixed;
       top: 20px;
@@ -578,9 +569,10 @@
   
   <!-- Game Over / Restart Screen -->
   <div id="game-over-screen">
-    <h1>YOU DIED</h1>
-    <p>The AWS server room claims another victim...</p>
-    <button id="restart-btn">RESTART</button>
+    <div id="game-over-art" role="group" aria-label="Game over. The AWS server room claims another victim.">
+      <button id="restart-btn" class="go-hit" aria-label="Reboot simulation (restart)"></button>
+      <button id="quit-btn" class="go-hit" aria-label="Quit to the title screen"></button>
+    </div>
   </div>
 
   <!-- NPC Dialog System -->

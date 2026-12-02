@@ -46,6 +46,11 @@ let gameOver = false;
 let isFiring = false;
 
 // Restart the game after death — a full reload cleanly resets all state
+// Quit and restart both reload: the page opens on the title screen
+document.getElementById('quit-btn')?.addEventListener('click', () => window.location.reload());
+document.addEventListener('keydown', (e) => {
+  if (gameOver && (e.code === 'Enter' || e.code === 'KeyR')) window.location.reload();
+});
 const restartBtn = document.getElementById('restart-btn');
 if (restartBtn) {
   restartBtn.addEventListener('click', () => window.location.reload());
