@@ -1977,6 +1977,24 @@ document.addEventListener('click', () => {
   if (!isMobile && controls.isLocked && !dialogActive) shoot();
 });
 
+// What bullets can hit: hit radius, flash color and blood per enemy type
+const bulletTargets = [
+  { enemies: zombies, radius: 1.5, flash: 0xff0000, blood: true },
+  { enemies: villains, radius: 1.5, flash: 0xff0000, blood: true },
+  { enemies: flyingBosses, radius: 2, flash: 0xff0000, blood: true },
+  { enemies: evilCars, radius: 2, flash: 0xffaa00 },           // orange spark
+  { enemies: cybertrucks, radius: 2.5, flash: 0x00ffff },      // electric blue
+];
+
+function findBulletHit(bullet) {
+  for (const target of bulletTargets) {
+    for (const enemy of target.enemies) {
+      if (bullet.position.distanceTo(enemy.position) < target.radius) return { enemy, target };
+    }
+  }
+  return null;
+}
+
 function updateBullets(delta) {
   for (let i = bullets.length - 1; i >= 0; i--) {
     const bullet = bullets[i];
@@ -1993,88 +2011,16 @@ function updateBullets(delta) {
       continue;
     }
     
-    // Check if bullet hits zombie
-    for (const zombie of zombies) {
-      if (bullet.position.distanceTo(zombie.position) < 1.5) {
-        zombie.health -= 10;
-        
-        // Blood splatter effect
-        createBloodSplatter(zombie.position.clone());
-        
-        // Flash red on hit
-        zombie.material.color.setHex(0xff0000);
-        setTimeout(() => zombie.material.color.setHex(0xffffff), 100);
-        
-        scene.remove(bullet);
-        bullets.splice(i, 1);
-        break;
-      }
-    }
-    
-    // Check if bullet hits villain
-    for (const villain of villains) {
-      if (bullet.position.distanceTo(villain.position) < 1.5) {
-        villain.health -= 10;
-        
-        // Blood splatter effect
-        createBloodSplatter(villain.position.clone());
-        
-        // Flash red on hit
-        villain.material.color.setHex(0xff0000);
-        setTimeout(() => villain.material.color.setHex(0xffffff), 100);
-        
-        scene.remove(bullet);
-        bullets.splice(i, 1);
-        break;
-      }
-    }
-    
-    // Check if bullet hits flying boss
-    for (const boss of flyingBosses) {
-      if (bullet.position.distanceTo(boss.position) < 2) {
-        boss.health -= 10;
-        
-        // Blood splatter effect
-        createBloodSplatter(boss.position.clone());
-        
-        // Flash red on hit
-        boss.material.color.setHex(0xff0000);
-        setTimeout(() => boss.material.color.setHex(0xffffff), 100);
-        
-        scene.remove(bullet);
-        bullets.splice(i, 1);
-        break;
-      }
-    }
-    
-    // Check if bullet hits evil car
-    for (const car of evilCars) {
-      if (bullet.position.distanceTo(car.position) < 2) {
-        car.health -= 10;
-        
-        // Flash orange on hit
-        car.material.color.setHex(0xffaa00);
-        setTimeout(() => car.material.color.setHex(0xffffff), 100);
-        
-        scene.remove(bullet);
-        bullets.splice(i, 1);
-        break;
-      }
-    }
-    
-    // Check if bullet hits Cybertruck
-    for (const truck of cybertrucks) {
-      if (bullet.position.distanceTo(truck.position) < 2.5) {
-        truck.health -= 10;
-        
-        // Flash electric blue on hit (Cybertruck style!)
-        truck.material.color.setHex(0x00ffff);
-        setTimeout(() => truck.material.color.setHex(0xffffff), 100);
-        
-        scene.remove(bullet);
-        bullets.splice(i, 1);
-        break;
-      }
+    // One hit per bullet: the first enemy inside its type's hit radius
+    const hit = findBulletHit(bullet);
+    if (hit) {
+      const { enemy, target } = hit;
+      enemy.health -= 10;
+      if (target.blood) createBloodSplatter(enemy.position.clone());
+      enemy.material.color.setHex(target.flash);
+      setTimeout(() => enemy.material.color.setHex(0xffffff), 100);
+      scene.remove(bullet);
+      bullets.splice(i, 1);
     }
   }
 }
