@@ -1074,6 +1074,8 @@ const zuckShootTexture = textureLoader.load('/models/zuck-shoot.png', (texture) 
   texture.format = THREE.RGBAFormat;
   texture.needsUpdate = true;
 });
+const zuckHover1Texture = textureLoader.load('/models/zuck-hover1.png');
+const zuckHover2Texture = textureLoader.load('/models/zuck-hover2.png');
 const gatesTexture = textureLoader.load('/models/gates-boss.png');
 const bezosIdleTexture = textureLoader.load('/models/bezos-idle.png');
 const bezosShootTexture = textureLoader.load('/models/bezos-shoot.png');
@@ -1082,6 +1084,7 @@ const bezosShootTexture = textureLoader.load('/models/bezos-shoot.png');
 const BOSS_KINDS = {
   zuck: {
     idle: [zuckIdle1Texture, zuckIdle2Texture], shoot: zuckShootTexture,
+    move: [zuckHover1Texture, zuckHover2Texture], // jet-trail frames while flying
     scale: [4, 4], health: 150, speed: 5, cooldown: 2.0,
     shots: 1, spread: 0, damage: 20, projectileSpeed: 20, color: 0xff0000,
   },
@@ -1135,6 +1138,11 @@ function createFlyingBoss(x, z, kindName = 'zuck') {
   sprite.animationTime = Math.random() * Math.PI * 2;
 
   return sprite;
+}
+
+// Frames for the boss's current state: flight frames while moving (if it has them), else idle
+function bossFrames(boss) {
+  return boss.isMoving && boss.kind.move ? boss.kind.move : boss.kind.idle;
 }
 
 // Spawn the flying bosses: two Zucks, Gates and Bezos
@@ -1223,7 +1231,7 @@ function updateFlyingBosses(delta) {
         boss.isShooting = false;
         boss.shootDuration = 0;
         // Drop the shooting frame right away instead of waiting for the next idle flip
-        boss.material.map = boss.kind.idle[boss.animationFrame];
+        boss.material.map = bossFrames(boss)[boss.animationFrame];
         boss.material.color.setHex(0xffffff);
         boss.material.needsUpdate = true;
       }
@@ -1235,9 +1243,10 @@ function updateFlyingBosses(delta) {
       const frameTime = 1.0;  // Slower alternation
       const currentFrame = Math.floor(boss.animationTime / frameTime) % 2;
 
-      if (currentFrame !== boss.animationFrame) {
+      const frames = bossFrames(boss);
+      if (currentFrame !== boss.animationFrame || boss.material.map !== frames[currentFrame]) {
         boss.animationFrame = currentFrame;
-        boss.material.map = boss.kind.idle[currentFrame];
+        boss.material.map = frames[currentFrame];
         boss.material.needsUpdate = true;
       }
     }
@@ -1251,6 +1260,7 @@ function updateFlyingBosses(delta) {
     // Close in to the kind's preferred range (snipers hang back and retreat if rushed)
     const keepDistance = boss.kind.keepDistance || 4;
     const approach = distToPlayer > keepDistance ? 1 : distToPlayer < keepDistance * 0.6 ? -1 : 0;
+    boss.isMoving = approach !== 0;
     if (approach !== 0) {
       const moveSpeed = boss.speed * delta * approach;
       const newX = boss.position.x + direction.x * moveSpeed;
